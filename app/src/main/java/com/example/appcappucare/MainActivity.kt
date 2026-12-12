@@ -42,7 +42,8 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+        if (
+            android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
             android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
@@ -61,6 +62,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun CappucareApp(vm: ProductoViewModel) {
+
     var pantalla by remember { mutableStateOf("inicio") }
 
     Scaffold(
@@ -148,6 +150,7 @@ fun CappucareApp(vm: ProductoViewModel) {
             ) { pantallaActual ->
 
                 when (pantallaActual) {
+
                     "inicio" -> com.example.appcappucare.ui.screens.InicioScreen(
                         vm = vm,
                         abrirInventario = { pantalla = "inventario" }
@@ -183,15 +186,21 @@ fun PantallaInventario(
 
     val productosFiltrados = productos.filter {
         it.nombre.contains(busqueda, ignoreCase = true) ||
-        it.categoria.contains(busqueda, ignoreCase = true)
+                it.categoria.contains(busqueda, ignoreCase = true)
     }
 
     var productoSeleccionado by remember {
         mutableStateOf<Producto?>(null)
     }
 
-    var productoParaEditar by remember { mutableStateOf<Producto?>(null) }
-    var productoParaEliminar by remember { mutableStateOf<Producto?>(null) }
+    var productoParaEditar by remember {
+        mutableStateOf<Producto?>(null)
+    }
+
+    var productoParaEliminar by remember {
+        mutableStateOf<Producto?>(null)
+    }
+
     var esEntrada by remember { mutableStateOf(false) }
     var cantidad by remember { mutableStateOf("") }
     var mensaje by remember { mutableStateOf("") }
@@ -269,11 +278,13 @@ fun PantallaInventario(
                         onDismissRequest = {
                             confirmarSincronizacion = false
                         },
-                        title = { Text("Sincronizar producto") },
+                        title = {
+                            Text("Sincronizar producto")
+                        },
                         text = {
                             Text(
                                 "Enviar ${producto.nombre} a PostgreSQL? " +
-                                "La fotografia permanecera guardada en el celular."
+                                        "La fotografia permanecera guardada en el celular."
                             )
                         },
                         confirmButton = {
@@ -342,7 +353,9 @@ fun PantallaInventario(
                                     rutaFoto?.let {
                                         if (java.io.File(it).exists()) {
                                             android.graphics.BitmapFactory.decodeFile(it)
-                                        } else null
+                                        } else {
+                                            null
+                                        }
                                     }
                                 }
 
@@ -576,6 +589,7 @@ fun PantallaInventario(
     }
 
     productoParaEliminar?.let { producto ->
+
         AlertDialog(
             onDismissRequest = {
                 productoParaEliminar = null
@@ -616,6 +630,7 @@ fun PantallaInventario(
     }
 
     productoParaEditar?.let { producto ->
+
         var nombreEditar by remember(producto.id) {
             mutableStateOf(producto.nombre)
         }
@@ -694,17 +709,33 @@ fun PantallaInventario(
             confirmButton = {
                 Button(
                     onClick = {
-                        vm.editarProducto(
-                            producto = producto,
-                            nombre = nombreEditar,
-                            categoria = categoriaEditar,
-                            precio = precioEditar,
-                            stockMinimo = minimoEditar
-                        ) { resultado, exito ->
-                            if (exito) {
-                                productoParaEditar = null
-                            } else {
-                                errorEditar = resultado
+                        val precioNumero = precioEditar.toDoubleOrNull()
+                        val minimoNumero = minimoEditar.toIntOrNull()
+
+                        if (
+                            nombreEditar.isBlank() ||
+                            categoriaEditar.isBlank() ||
+                            precioNumero == null ||
+                            precioNumero <= 0 ||
+                            minimoNumero == null
+                        ) {
+                            errorEditar = "Revisa los datos ingresados"
+                        } else {
+                            val productoActualizado = producto.copy(
+                                nombre = nombreEditar.trim(),
+                                categoria = categoriaEditar.trim(),
+                                precio = precioNumero,
+                                stockMinimo = minimoNumero
+                            )
+
+                            vm.editarProducto(
+                                productoActualizado
+                            ) { resultado, exito ->
+                                if (exito) {
+                                    productoParaEditar = null
+                                } else {
+                                    errorEditar = resultado
+                                }
                             }
                         }
                     }
@@ -737,7 +768,9 @@ fun FormularioProducto(
     var minimo by remember { mutableStateOf("") }
     var mensaje by remember { mutableStateOf("") }
     var mostrarErrores by remember { mutableStateOf(false) }
-    var fotoProducto by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var fotoProducto by remember {
+        mutableStateOf<android.graphics.Bitmap?>(null)
+    }
 
     val contexto = androidx.compose.ui.platform.LocalContext.current
 
@@ -822,10 +855,11 @@ fun FormularioProducto(
                 OutlinedTextField(
                     value = precio,
                     isError = mostrarErrores &&
-                        (precio.toDoubleOrNull() == null || precio.toDoubleOrNull()!! <= 0),
+                            (precio.toDoubleOrNull() == null || (precio.toDoubleOrNull() ?: 0.0) <= 0),
                     supportingText = {
-                        if (mostrarErrores &&
-                            (precio.toDoubleOrNull() == null || precio.toDoubleOrNull()!! <= 0)
+                        if (
+                            mostrarErrores &&
+                            (precio.toDoubleOrNull() == null || (precio.toDoubleOrNull() ?: 0.0) <= 0)
                         ) {
                             Text("Ingresa un precio mayor que cero")
                         }
@@ -880,7 +914,9 @@ fun FormularioProducto(
                         }
                     },
                     onValueChange = { nuevo ->
-                        if (nuevo.all { it.isDigit() }) stock = nuevo
+                        if (nuevo.all { it.isDigit() }) {
+                            stock = nuevo
+                        }
                     },
                     label = { Text("Stock inicial") },
                     leadingIcon = {
@@ -905,7 +941,9 @@ fun FormularioProducto(
                         }
                     },
                     onValueChange = { nuevo ->
-                        if (nuevo.all { it.isDigit() }) minimo = nuevo
+                        if (nuevo.all { it.isDigit() }) {
+                            minimo = nuevo
+                        }
                     },
                     label = { Text("Stock mínimo") },
                     leadingIcon = {
@@ -940,6 +978,22 @@ fun FormularioProducto(
             onClick = {
                 mostrarErrores = true
 
+                val precioNumero = precio.toDoubleOrNull()
+                val stockNumero = stock.toIntOrNull()
+                val minimoNumero = minimo.toIntOrNull()
+
+                if (
+                    nombre.isBlank() ||
+                    categoria.isBlank() ||
+                    precioNumero == null ||
+                    precioNumero <= 0 ||
+                    stockNumero == null ||
+                    minimoNumero == null
+                ) {
+                    mensaje = "Completa correctamente todos los campos"
+                    return@Button
+                }
+
                 val fotoUri = fotoProducto?.let { imagen ->
                     try {
                         com.example.appcappucare.utils.FotoUtils.guardarFoto(
@@ -952,20 +1006,25 @@ fun FormularioProducto(
                     }
                 }
 
+                val nuevoProducto = Producto(
+                    id = 0,
+                    nombre = nombre.trim(),
+                    categoria = categoria.trim(),
+                    precio = precioNumero,
+                    stock = stockNumero,
+                    stockMinimo = minimoNumero,
+                    fotoUri = fotoUri
+                )
+
                 vm.agregarProducto(
-                    nombre,
-                    categoria,
-                    precio,
-                    stock,
-                    minimo,
+                    producto = nuevoProducto,
                     onResultado = { resultado, exito ->
                         if (exito) {
                             volver()
                         } else {
                             mensaje = resultado
                         }
-                    },
-                    fotoUri = fotoUri
+                    }
                 )
             },
             modifier = Modifier

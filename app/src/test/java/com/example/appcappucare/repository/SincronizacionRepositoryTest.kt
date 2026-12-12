@@ -51,6 +51,8 @@ class SincronizacionRepositoryTest {
 
     @Test
     fun productoLocalInexistente(): Unit = runBlocking {
+        `when`(dao.obtenerProductoPorId(999)).thenReturn(null)
+
         val resultado = repositorio.sincronizarProductoPendiente(999)
 
         assertEquals("Producto local no encontrado", resultado)
@@ -63,7 +65,10 @@ class SincronizacionRepositoryTest {
 
         val resultado = repositorio.sincronizarProductoPendiente(1)
 
-        assertEquals("Este producto ya esta vinculado al servidor", resultado)
+        assertEquals(
+            "Este producto ya esta vinculado al servidor",
+            resultado
+        )
         verifyNoInteractions(api)
     }
 
@@ -148,19 +153,21 @@ class SincronizacionRepositoryTest {
             stockMinimo = 5
         )
 
-        doReturn(1L).`when`(dao).insertarProducto(any(ProductoEntity::class.java))
+        val entidadEsperada = ProductoEntity(
+            nombre = "Paracetamol",
+            categoria = "Medicamentos",
+            precio = 1000.0,
+            stock = 10,
+            stockMinimo = 5
+        )
+
+        doReturn(1L)
+            .`when`(dao)
+            .insertarProducto(entidadEsperada)
 
         repositorio.agregarProducto(producto)
 
-        verify(dao).insertarProducto(
-            ProductoEntity(
-                nombre = "Paracetamol",
-                categoria = "Medicamentos",
-                precio = 1000.0,
-                stock = 10,
-                stockMinimo = 5
-            )
-        )
+        verify(dao).insertarProducto(entidadEsperada)
     }
 
     @Test

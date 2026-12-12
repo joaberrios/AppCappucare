@@ -61,7 +61,15 @@ class ProductoViewModel(
                     return@launch
                 }
 
-                if (producto.precio < 0 || producto.stock < 0 || producto.stockMinimo < 0) {
+                if (producto.categoria.isBlank()) {
+                    onResultado("La categoría es obligatoria", false)
+                    return@launch
+                }
+
+                if (producto.precio < 0 ||
+                    producto.stock < 0 ||
+                    producto.stockMinimo < 0
+                ) {
                     onResultado("Los valores no pueden ser negativos", false)
                     return@launch
                 }
@@ -86,6 +94,11 @@ class ProductoViewModel(
     ) {
         viewModelScope.launch {
             try {
+                if (cantidad <= 0) {
+                    onResultado("La cantidad debe ser mayor a cero", false)
+                    return@launch
+                }
+
                 val resultado = repository.registrarMovimiento(
                     id,
                     cantidad,
@@ -149,8 +162,14 @@ class ProductoViewModel(
                     return@launch
                 }
 
+                if (producto.categoria.isBlank()) {
+                    onResultado("La categoría es obligatoria", false)
+                    return@launch
+                }
+
                 if (producto.precio < 0 ||
-                    producto.stockMinimo < 0
+                    producto.stockMinimo < 0 ||
+                    producto.stock < 0
                 ) {
                     onResultado("Los valores no pueden ser negativos", false)
                     return@launch
