@@ -1,4 +1,5 @@
-﻿package com.example.appcappucare.repository
+﻿
+package com.example.appcappucare.repository
 
 import com.example.appcappucare.data.local.ProductoDao
 import com.example.appcappucare.data.local.ProductoEntity
@@ -50,6 +51,8 @@ class SincronizacionRepositoryTest {
 
     @Test
     fun productoLocalInexistente(): Unit = runBlocking {
+        `when`(dao.obtenerProductoPorId(999)).thenReturn(null)
+
         val resultado = repositorio.sincronizarProductoPendiente(999)
 
         assertEquals("Producto local no encontrado", resultado)
@@ -85,8 +88,7 @@ class SincronizacionRepositoryTest {
         `when`(dao.obtenerProductoPorId(1)).thenReturn(entidad())
         `when`(api.listarProductos()).thenReturn(emptyList())
         `when`(api.agregarProducto(dto())).thenReturn(dto(10L))
-        `when`(dao.vincularProductoConServidor(1, 10L))
-            .thenReturn(1)
+        `when`(dao.vincularProductoConServidor(1, 10L)).thenReturn(1)
 
         val resultado = repositorio.sincronizarProductoPendiente(1)
 
@@ -113,8 +115,7 @@ class SincronizacionRepositoryTest {
         `when`(dao.obtenerProductoPorId(1)).thenReturn(entidad())
         `when`(api.listarProductos()).thenReturn(emptyList())
         `when`(api.agregarProducto(dto())).thenReturn(dto(10L))
-        `when`(dao.vincularProductoConServidor(1, 10L))
-            .thenReturn(0)
+        `when`(dao.vincularProductoConServidor(1, 10L)).thenReturn(0)
 
         try {
             repositorio.sincronizarProductoPendiente(1)
@@ -136,8 +137,7 @@ class SincronizacionRepositoryTest {
 
     @Test
     fun sinProductosPendientes(): Unit = runBlocking {
-        `when`(dao.obtenerProductosSinSincronizar())
-            .thenReturn(emptyList())
+        `when`(dao.obtenerProductosSinSincronizar()).thenReturn(emptyList())
 
         assertEquals(0, repositorio.contarProductosPendientes())
     }
@@ -153,23 +153,26 @@ class SincronizacionRepositoryTest {
             stockMinimo = 5
         )
 
+        val entidadEsperada = ProductoEntity(
+            nombre = "Paracetamol",
+            categoria = "Medicamentos",
+            precio = 1000.0,
+            stock = 10,
+            stockMinimo = 5
+        )
+
+        doReturn(1L)
+            .`when`(dao)
+            .insertarProducto(entidadEsperada)
+
         repositorio.agregarProducto(producto)
 
-        verify(dao).insertarProducto(
-            ProductoEntity(
-                nombre = "Paracetamol",
-                categoria = "Medicamentos",
-                precio = 1000.0,
-                stock = 10,
-                stockMinimo = 5
-            )
-        )
+        verify(dao).insertarProducto(entidadEsperada)
     }
 
     @Test
     fun listarProductosLocales(): Unit = runBlocking {
-        `when`(dao.obtenerProductos())
-            .thenReturn(flowOf(listOf(entidad())))
+        `when`(dao.obtenerProductos()).thenReturn(flowOf(listOf(entidad())))
 
         val repositorioLocal = ProductoRepository(dao, api)
         val productos = repositorioLocal.productos.first()

@@ -1,3 +1,4 @@
+
 package com.example.appcappucare.repository
 
 import com.example.appcappucare.data.local.ProductoDao
@@ -15,6 +16,7 @@ class ProductoRepository(
     private val api: com.example.appcappucare.data.remote.ProductoApi =
         RetrofitClient.productoApi
 ) {
+
     private val mutexMovimientos = Mutex()
 
     val productos: Flow<List<Producto>> = dao.obtenerProductos().map { lista ->
@@ -57,18 +59,14 @@ class ProductoRepository(
         val producto = dao.obtenerProductoPorId(id)
             ?: return@withLock false
 
-        // Comprobar que hay unidades suficientes.
         if (!entrada && producto.stock < cantidad) {
             return@withLock false
         }
 
-        // Si esta vinculado, actualizar primero PostgreSQL.
         producto.idServidor?.let { idServidor ->
 
-            val productoServidor =
-                api.buscarProducto(idServidor)
+            val productoServidor = api.buscarProducto(idServidor)
 
-            // Evitar cambios cuando las bases tienen stock diferente.
             if (productoServidor.stock != producto.stock) {
                 throw IllegalStateException(
                     "El stock local y el del servidor son diferentes. Revisar antes de continuar."
@@ -85,11 +83,10 @@ class ProductoRepository(
                 return@withLock false
             }
 
-            val actualizado =
-                api.actualizarProducto(
-                    idServidor,
-                    productoServidor.copy(stock = nuevoStock)
-                )
+            val actualizado = api.actualizarProducto(
+                idServidor,
+                productoServidor.copy(stock = nuevoStock)
+            )
 
             if (actualizado.stock != nuevoStock) {
                 throw IllegalStateException(
@@ -98,7 +95,6 @@ class ProductoRepository(
             }
         }
 
-        // Actualizar Room conservando todos los demas datos.
         val filas = if (entrada) {
             dao.agregarStock(id, cantidad)
         } else {
@@ -116,14 +112,22 @@ class ProductoRepository(
 
     suspend fun obtenerProductoPorId(id: Int): Producto? {
         val entidad = dao.obtenerProductoPorId(id) ?: return null
-        return Producto(entidad.id, entidad.nombre, entidad.categoria, entidad.precio, entidad.stock, entidad.stockMinimo, entidad.fotoUri)
+
+        return Producto(
+            entidad.id,
+            entidad.nombre,
+            entidad.categoria,
+            entidad.precio,
+            entidad.stock,
+            entidad.stockMinimo,
+            entidad.fotoUri
+        )
     }
 
     suspend fun actualizarProducto(producto: Producto) {
         val existente = dao.obtenerProductoPorId(producto.id)
             ?: throw IllegalArgumentException("Producto no encontrado")
 
-        // Si el producto esta vinculado, actualizar PostgreSQL.
         existente.idServidor?.let { idServidor ->
             val datosServidor = ProductoDto(
                 id = idServidor,
@@ -140,7 +144,6 @@ class ProductoRepository(
             )
         }
 
-        // Actualizar Room conservando stock y fotografia.
         dao.actualizarProducto(
             existente.copy(
                 nombre = producto.nombre,
@@ -150,11 +153,11 @@ class ProductoRepository(
             )
         )
     }
+
     suspend fun eliminarProducto(id: Int) {
         val existente = dao.obtenerProductoPorId(id)
             ?: throw IllegalArgumentException("Producto no encontrado")
 
-        // Eliminar primero del servidor si esta vinculado.
         existente.idServidor?.let { idServidor ->
             val respuesta = api.eliminarProducto(idServidor)
 
@@ -165,21 +168,46 @@ class ProductoRepository(
             }
         }
 
-        // Eliminar de Room cuando la operacion remota fue correcta.
         dao.eliminarProducto(id)
     }
 
-    // Contar los productos locales que faltan por vincular.
     suspend fun contarProductosPendientes(): Int {
         return dao.obtenerProductosSinSincronizar().size
     }
 
-    // Consultar productos de PostgreSQL sin modificar Room.
     suspend fun consultarProductosServidor(): List<ProductoDto> {
         return api.listarProductos()
     }
 
-    // Sincronizar manualmente un producto por su ID local.
+    suspend fun importarProductosDesdeServidor(): Int {
+        val productosServidor = api.listarProductos()
+        var importados = 0
+
+        for (productoServidor in productosServidor) {
+            val idServidor = productoServidor.id ?: continue
+
+            val existente = dao.obtenerProductoPorIdServidor(idServidor)
+
+            if (existente == null) {
+                dao.insertarProducto(
+                    ProductoEntity(
+                        nombre = productoServidor.nombre,
+                        categoria = productoServidor.categoria,
+                        precio = productoServidor.precio,
+                        stock = productoServidor.stock,
+                        stockMinimo = productoServidor.stockMinimo,
+                        fotoUri = null,
+                        idServidor = idServidor
+                    )
+                )
+
+                importados++
+            }
+        }
+
+        return importados
+    }
+
     suspend fun sincronizarProductoPendiente(idLocal: Int): String {
         val producto = dao.obtenerProductoPorId(idLocal)
             ?: return "Producto local no encontrado"
@@ -188,15 +216,14 @@ class ProductoRepository(
             return "Este producto ya esta vinculado al servidor"
         }
 
-        // Consultar primero los registros del servidor.
         val productosServidor = consultarProductosServidor()
 
         val coincidencias = productosServidor.filter {
             it.nombre == producto.nombre &&
-            it.categoria == producto.categoria &&
-            it.precio == producto.precio &&
-            it.stock == producto.stock &&
-            it.stockMinimo == producto.stockMinimo
+                    it.categoria == producto.categoria &&
+                    it.precio == producto.precio &&
+                    it.stock == producto.stock &&
+                    it.stockMinimo == producto.stockMinimo
         }
 
         if (coincidencias.isNotEmpty()) {

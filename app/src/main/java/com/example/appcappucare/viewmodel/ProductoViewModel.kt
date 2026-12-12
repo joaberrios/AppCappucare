@@ -2,6 +2,7 @@
 package com.example.appcappucare.viewmodel
 
 import android.app.Application
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.appcappucare.data.local.CappucareDatabase
@@ -30,60 +31,57 @@ class ProductoViewModel(
         initialValue = emptyList()
     )
 
-    fun agregarProducto(
-        nombre: String,
-        categoria: String,
-        precio: String,
-        stock: String,
-        stockMinimo: String,
-        onResultado: (String, Boolean) -> Unit,
-        fotoUri: String? = null
-    ) {
-        if (nombre.isBlank()) {
-            onResultado("El nombre es obligatorio", false)
-            return
-        }
-
-        if (categoria.isBlank()) {
-            onResultado("La categoría es obligatoria", false)
-            return
-        }
-
-        val precioNumero = precio.toDoubleOrNull()
-        val stockNumero = stock.toIntOrNull()
-        val minimoNumero = stockMinimo.toIntOrNull()
-
-        if (precioNumero == null || !precioNumero.isFinite() || precioNumero <= 0) {
-            onResultado("Ingresa un precio válido mayor a cero", false)
-            return
-        }
-
-        if (stockNumero == null || stockNumero < 0) {
-            onResultado("Ingresa un stock válido", false)
-            return
-        }
-
-        if (minimoNumero == null || minimoNumero < 0) {
-            onResultado("Ingresa un stock mínimo válido", false)
-            return
-        }
-
-        val producto = Producto(
-            id = 0,
-            nombre = nombre.trim(),
-            categoria = categoria.trim(),
-            precio = precioNumero,
-            stock = stockNumero,
-            stockMinimo = minimoNumero,
-            fotoUri = fotoUri
-        )
-
+    fun sincronizarProductosDesdeServidor() {
         viewModelScope.launch {
             try {
+                val importados = repository.importarProductosDesdeServidor()
+
+                Log.d(
+                    "CAPPUCARE_SYNC",
+                    "Productos importados desde PostgreSQL: $importados"
+                )
+            } catch (e: Exception) {
+                Log.e(
+                    "CAPPUCARE_SYNC",
+                    "Error al importar productos desde PostgreSQL",
+                    e
+                )
+            }
+        }
+    }
+
+    fun agregarProducto(
+        producto: Producto,
+        onResultado: (String, Boolean) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                if (producto.nombre.isBlank()) {
+                    onResultado("El nombre es obligatorio", false)
+                    return@launch
+                }
+
+                if (producto.categoria.isBlank()) {
+                    onResultado("La categoría es obligatoria", false)
+                    return@launch
+                }
+
+                if (producto.precio < 0 ||
+                    producto.stock < 0 ||
+                    producto.stockMinimo < 0
+                ) {
+                    onResultado("Los valores no pueden ser negativos", false)
+                    return@launch
+                }
+
                 repository.agregarProducto(producto)
                 onResultado("Producto agregado correctamente", true)
+
             } catch (e: Exception) {
-                onResultado("Error al guardar el producto", false)
+                onResultado(
+                    "Error al agregar producto: ${e.message}",
+                    false
+                )
             }
         }
     }
@@ -94,13 +92,13 @@ class ProductoViewModel(
         entrada: Boolean,
         onResultado: (String, Boolean) -> Unit
     ) {
-        if (cantidad <= 0) {
-            onResultado("La cantidad debe ser mayor a cero", false)
-            return
-        }
-
         viewModelScope.launch {
             try {
+                if (cantidad <= 0) {
+                    onResultado("La cantidad debe ser mayor a cero", false)
+                    return@launch
+                }
+
                 val resultado = repository.registrarMovimiento(
                     id,
                     cantidad,
@@ -108,98 +106,83 @@ class ProductoViewModel(
                 )
 
                 if (resultado) {
-
-                    // Revisar stock bajo después de una venta exitosa.
                     if (!entrada) {
                         val productoActualizado =
                             repository.obtenerProductoPorId(id)
 
                         if (productoActualizado != null &&
-                            productoActualizado.stock <= productoActualizado.stockMinimo
+                            productoActualizado.stockBajo
                         ) {
-                            try {
-                                NotificacionUtils.mostrarStockBajo(
-                                    getApplication(),
-                                    productoActualizado.id,
-                                    productoActualizado.nombre,
-                                    productoActualizado.stock
-                                )
-                            } catch (e: Exception) {
-                                // Si falla la notificación, la venta continúa.
-                            }
+                            NotificacionUtils.mostrarStockBajo(
+                                getApplication(),
+                                productoActualizado.id,
+                                productoActualizado.nombre,
+                                productoActualizado.stock
+                            )
                         }
                     }
 
                     onResultado("Movimiento registrado correctamente", true)
                 } else {
                     onResultado(
-                        "No hay stock suficiente o el producto no existe",
+                        "No se pudo registrar el movimiento. Revisa el stock y la cantidad.",
                         false
                     )
                 }
+
             } catch (e: Exception) {
-                onResultado("Error al registrar el movimiento", false)
+                onResultado(
+                    "Error al registrar movimiento: ${e.message}",
+                    false
+                )
             }
         }
     }
 
-    fun obtenerProductosStockBajo(): List<Producto> {
+    suspend fun obtenerProductosStockBajo(): List<Producto> {
         return productos.value.filter { it.stockBajo }
     }
 
-    fun obtenerTotalProductos(): Int {
+    suspend fun obtenerTotalProductos(): Int {
         return productos.value.size
     }
 
-    fun obtenerTotalUnidades(): Int {
+    suspend fun obtenerTotalUnidades(): Int {
         return productos.value.sumOf { it.stock }
     }
 
     fun editarProducto(
         producto: Producto,
-        nombre: String,
-        categoria: String,
-        precio: String,
-        stockMinimo: String,
         onResultado: (String, Boolean) -> Unit
     ) {
-        if (nombre.isBlank()) {
-            onResultado("El nombre es obligatorio", false)
-            return
-        }
-
-        if (categoria.isBlank()) {
-            onResultado("La categoría es obligatoria", false)
-            return
-        }
-
-        val precioNumero = precio.toDoubleOrNull()
-        val minimoNumero = stockMinimo.toIntOrNull()
-
-        if (precioNumero == null || !precioNumero.isFinite() || precioNumero <= 0) {
-            onResultado("Ingresa un precio válido mayor a cero", false)
-            return
-        }
-
-        if (minimoNumero == null || minimoNumero < 0) {
-            onResultado("Ingresa un stock mínimo válido", false)
-            return
-        }
-
         viewModelScope.launch {
             try {
-                repository.actualizarProducto(
-                    producto.copy(
-                        nombre = nombre.trim(),
-                        categoria = categoria.trim(),
-                        precio = precioNumero,
-                        stockMinimo = minimoNumero
-                    )
-                )
+                if (producto.nombre.isBlank()) {
+                    onResultado("El nombre es obligatorio", false)
+                    return@launch
+                }
 
+                if (producto.categoria.isBlank()) {
+                    onResultado("La categoría es obligatoria", false)
+                    return@launch
+                }
+
+                if (producto.precio < 0 ||
+                    producto.stockMinimo < 0 ||
+                    producto.stock < 0
+                ) {
+                    onResultado("Los valores no pueden ser negativos", false)
+                    return@launch
+                }
+
+                repository.actualizarProducto(producto.copy())
                 onResultado("Producto actualizado correctamente", true)
+
             } catch (e: Exception) {
-                onResultado("Error al actualizar el producto", false)
+                onResultado(
+                    "Error al actualizar producto: ${e.message}",
+                    false
+                )
             }
         }
     }
@@ -212,34 +195,32 @@ class ProductoViewModel(
             try {
                 repository.eliminarProducto(id)
                 onResultado("Producto eliminado correctamente", true)
+
             } catch (e: Exception) {
-                onResultado("Error al eliminar el producto", false)
+                onResultado(
+                    "Error al eliminar producto: ${e.message}",
+                    false
+                )
             }
         }
     }
 
-    // Solicitar la sincronizacion manual de un producto.
     fun sincronizarProductoConServidor(
         idLocal: Int,
         onResultado: (String, Boolean) -> Unit
     ) {
         viewModelScope.launch {
             try {
-                val mensaje = repository.sincronizarProductoPendiente(idLocal)
+                val mensaje =
+                    repository.sincronizarProductoPendiente(idLocal)
 
-                val exitoso = mensaje.startsWith("Producto sincronizado:")
+                val correcto = mensaje.startsWith("Producto sincronizado:")
 
-                onResultado(mensaje, exitoso)
+                onResultado(mensaje, correcto)
 
             } catch (e: Exception) {
-                android.util.Log.e(
-                    "CAPPUCARE_SYNC",
-                    "Error al sincronizar producto",
-                    e
-                )
-
                 onResultado(
-                    "No se pudo confirmar la sincronizacion. Revisar PostgreSQL antes de reintentar.",
+                    "Error al sincronizar: ${e.message}",
                     false
                 )
             }

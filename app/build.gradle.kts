@@ -1,3 +1,4 @@
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -18,8 +19,20 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = file(
+                providers.gradleProperty("CAPPUCARE_STORE_FILE").get()
+            )
+            storePassword = providers.gradleProperty("CAPPUCARE_STORE_PASSWORD").get()
+            keyAlias = providers.gradleProperty("CAPPUCARE_KEY_ALIAS").get()
+            keyPassword = providers.gradleProperty("CAPPUCARE_KEY_PASSWORD").get()
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
         }
     }

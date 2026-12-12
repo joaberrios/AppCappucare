@@ -1,17 +1,15 @@
+
 package com.example.appcappucare
-import com.example.appcappucare.data.remote.PruebaConexion
-import kotlinx.coroutines.launch
-import androidx.lifecycle.lifecycleScope
 
 import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -31,10 +29,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Prueba temporal de conexion con Spring Boot
-
-
         val vm = ViewModelProvider(this)[ProductoViewModel::class.java]
+
+        // Descargar productos de PostgreSQL al iniciar CappuCare.
+        vm.sincronizarProductosDesdeServidor()
 
         val permisoNotificaciones = registerForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
@@ -44,7 +42,8 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+        if (
+            android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
             android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
@@ -63,6 +62,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun CappucareApp(vm: ProductoViewModel) {
+
     var pantalla by remember { mutableStateOf("inicio") }
 
     Scaffold(
@@ -112,6 +112,7 @@ fun CappucareApp(vm: ProductoViewModel) {
                     },
                     label = { Text("Agregar") }
                 )
+
                 NavigationBarItem(
                     selected = pantalla == "medicamentos",
                     onClick = { pantalla = "medicamentos" },
@@ -149,6 +150,7 @@ fun CappucareApp(vm: ProductoViewModel) {
             ) { pantallaActual ->
 
                 when (pantallaActual) {
+
                     "inicio" -> com.example.appcappucare.ui.screens.InicioScreen(
                         vm = vm,
                         abrirInventario = { pantalla = "inventario" }
@@ -171,10 +173,12 @@ fun CappucareApp(vm: ProductoViewModel) {
         }
     }
 }
+
 @Composable
 fun PantallaInventario(
     vm: ProductoViewModel,
-    agregar: () -> Unit, volverInicio: () -> Unit
+    agregar: () -> Unit,
+    volverInicio: () -> Unit
 ) {
     val productos by vm.productos.collectAsState()
 
@@ -182,26 +186,24 @@ fun PantallaInventario(
 
     val productosFiltrados = productos.filter {
         it.nombre.contains(busqueda, ignoreCase = true) ||
-        it.categoria.contains(busqueda, ignoreCase = true)
+                it.categoria.contains(busqueda, ignoreCase = true)
     }
 
     var productoSeleccionado by remember {
         mutableStateOf<Producto?>(null)
     }
 
-    var productoParaEditar by remember { mutableStateOf<Producto?>(null) }
-    var productoParaEliminar by remember { mutableStateOf<Producto?>(null) }
-    var esEntrada by remember {
-        mutableStateOf(false)
+    var productoParaEditar by remember {
+        mutableStateOf<Producto?>(null)
     }
 
-    var cantidad by remember {
-        mutableStateOf("")
+    var productoParaEliminar by remember {
+        mutableStateOf<Producto?>(null)
     }
 
-    var mensaje by remember {
-        mutableStateOf("")
-    }
+    var esEntrada by remember { mutableStateOf(false) }
+    var cantidad by remember { mutableStateOf("") }
+    var mensaje by remember { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -241,6 +243,7 @@ fun PantallaInventario(
         }
 
         Spacer(Modifier.height(20.dp))
+
         OutlinedTextField(
             value = busqueda,
             onValueChange = { busqueda = it },
@@ -253,12 +256,11 @@ fun PantallaInventario(
                     painter = androidx.compose.ui.res.painterResource(
                         android.R.drawable.ic_menu_search
                     ),
-
                     contentDescription = "Buscar"
                 )
             }
-
         )
+
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -276,11 +278,13 @@ fun PantallaInventario(
                         onDismissRequest = {
                             confirmarSincronizacion = false
                         },
-                        title = { Text("Sincronizar producto") },
+                        title = {
+                            Text("Sincronizar producto")
+                        },
                         text = {
                             Text(
                                 "Enviar ${producto.nombre} a PostgreSQL? " +
-                                "La fotografia permanecera guardada en el celular."
+                                        "La fotografia permanecera guardada en el celular."
                             )
                         },
                         confirmButton = {
@@ -313,6 +317,7 @@ fun PantallaInventario(
                         }
                     )
                 }
+
                 ElevatedCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
@@ -343,11 +348,14 @@ fun PantallaInventario(
                                 contentAlignment = androidx.compose.ui.Alignment.Center
                             ) {
                                 val rutaFoto = producto.fotoUri
+
                                 val imagen = remember(rutaFoto) {
                                     rutaFoto?.let {
                                         if (java.io.File(it).exists()) {
                                             android.graphics.BitmapFactory.decodeFile(it)
-                                        } else null
+                                        } else {
+                                            null
+                                        }
                                     }
                                 }
 
@@ -406,49 +414,50 @@ fun PantallaInventario(
                         HorizontalDivider(
                             color = androidx.compose.ui.graphics.Color(0xFFE8EEF2)
                         )
+
                         Row(
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
-    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-) {
-    Text(
-        "Stock: ${producto.stock}",
-        style = MaterialTheme.typography.bodyMedium
-    )
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "Stock: ${producto.stock}",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
 
-    val agotado = producto.stock <= 0
-    val bajo = producto.stockBajo
+                            val agotado = producto.stock <= 0
+                            val bajo = producto.stockBajo
 
-    val colorEstado = when {
-        agotado -> androidx.compose.ui.graphics.Color(0xFFC63C43)
-        bajo -> androidx.compose.ui.graphics.Color(0xFFE78A36)
-        else -> androidx.compose.ui.graphics.Color(0xFF00A89D)
-    }
+                            val colorEstado = when {
+                                agotado -> androidx.compose.ui.graphics.Color(0xFFC63C43)
+                                bajo -> androidx.compose.ui.graphics.Color(0xFFE78A36)
+                                else -> androidx.compose.ui.graphics.Color(0xFF00A89D)
+                            }
 
-    val textoEstado = when {
-        agotado -> "Agotado"
-        bajo -> "Stock bajo"
-        else -> "Disponible"
-    }
+                            val textoEstado = when {
+                                agotado -> "Agotado"
+                                bajo -> "Stock bajo"
+                                else -> "Disponible"
+                            }
 
-    Surface(
-        color = colorEstado.copy(alpha = 0.12f),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(50.dp)
-    ) {
-        Text(
-            textoEstado,
-            color = colorEstado,
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(
-                horizontal = 10.dp,
-                vertical = 6.dp
-            )
-        )
-    }
-}
+                            Surface(
+                                color = colorEstado.copy(alpha = 0.12f),
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(50.dp)
+                            ) {
+                                Text(
+                                    textoEstado,
+                                    color = colorEstado,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(
+                                        horizontal = 10.dp,
+                                        vertical = 6.dp
+                                    )
+                                )
+                            }
+                        }
 
                         if (producto.stockBajo) {
                             Text(
-                                "âš  Stock bajo",
+                                "⚠ Stock bajo",
                                 color = MaterialTheme.colorScheme.error
                             )
                         }
@@ -479,7 +488,6 @@ fun PantallaInventario(
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text("+ Stock")
-
                             }
                         }
 
@@ -518,11 +526,8 @@ fun PantallaInventario(
             onDismissRequest = {
                 productoSeleccionado = null
             },
-
             title = {
-                Text(
-                    if (esEntrada) "Agregar stock" else "Registrar venta"
-                )
+                Text(if (esEntrada) "Agregar stock" else "Registrar venta")
             },
             text = {
                 Column(
@@ -552,7 +557,7 @@ fun PantallaInventario(
                         val numero = cantidad.toIntOrNull()
 
                         if (numero == null || numero <= 0) {
-                            mensaje = "Ingresa una cantidad vÃ¡lida"
+                            mensaje = "Ingresa una cantidad válida"
                         } else {
                             vm.registrarMovimiento(
                                 producto.id,
@@ -584,6 +589,7 @@ fun PantallaInventario(
     }
 
     productoParaEliminar?.let { producto ->
+
         AlertDialog(
             onDismissRequest = {
                 productoParaEliminar = null
@@ -592,7 +598,9 @@ fun PantallaInventario(
                 Text("Eliminar producto")
             },
             text = {
-                Text("Â¿Seguro que deseas eliminar ${producto.nombre}? Esta acciÃ³n no se puede deshacer.")
+                Text(
+                    "¿Seguro que deseas eliminar ${producto.nombre}? Esta acción no se puede deshacer."
+                )
             },
             confirmButton = {
                 Button(
@@ -622,18 +630,23 @@ fun PantallaInventario(
     }
 
     productoParaEditar?.let { producto ->
+
         var nombreEditar by remember(producto.id) {
             mutableStateOf(producto.nombre)
         }
+
         var categoriaEditar by remember(producto.id) {
             mutableStateOf(producto.categoria)
         }
+
         var precioEditar by remember(producto.id) {
             mutableStateOf(producto.precio.toString())
         }
+
         var minimoEditar by remember(producto.id) {
             mutableStateOf(producto.stockMinimo.toString())
         }
+
         var errorEditar by remember(producto.id) {
             mutableStateOf("")
         }
@@ -659,7 +672,7 @@ fun PantallaInventario(
                     OutlinedTextField(
                         value = categoriaEditar,
                         onValueChange = { categoriaEditar = it },
-                        label = { Text("CategorÃ­a") },
+                        label = { Text("Categoría") },
                         singleLine = true
                     )
 
@@ -681,7 +694,7 @@ fun PantallaInventario(
                                 minimoEditar = nuevo
                             }
                         },
-                        label = { Text("Stock mÃ­nimo") },
+                        label = { Text("Stock mínimo") },
                         singleLine = true
                     )
 
@@ -696,17 +709,33 @@ fun PantallaInventario(
             confirmButton = {
                 Button(
                     onClick = {
-                        vm.editarProducto(
-                            producto = producto,
-                            nombre = nombreEditar,
-                            categoria = categoriaEditar,
-                            precio = precioEditar,
-                            stockMinimo = minimoEditar
-                        ) { resultado, exito ->
-                            if (exito) {
-                                productoParaEditar = null
-                            } else {
-                                errorEditar = resultado
+                        val precioNumero = precioEditar.toDoubleOrNull()
+                        val minimoNumero = minimoEditar.toIntOrNull()
+
+                        if (
+                            nombreEditar.isBlank() ||
+                            categoriaEditar.isBlank() ||
+                            precioNumero == null ||
+                            precioNumero <= 0 ||
+                            minimoNumero == null
+                        ) {
+                            errorEditar = "Revisa los datos ingresados"
+                        } else {
+                            val productoActualizado = producto.copy(
+                                nombre = nombreEditar.trim(),
+                                categoria = categoriaEditar.trim(),
+                                precio = precioNumero,
+                                stockMinimo = minimoNumero
+                            )
+
+                            vm.editarProducto(
+                                productoActualizado
+                            ) { resultado, exito ->
+                                if (exito) {
+                                    productoParaEditar = null
+                                } else {
+                                    errorEditar = resultado
+                                }
                             }
                         }
                     }
@@ -739,7 +768,10 @@ fun FormularioProducto(
     var minimo by remember { mutableStateOf("") }
     var mensaje by remember { mutableStateOf("") }
     var mostrarErrores by remember { mutableStateOf(false) }
-    var fotoProducto by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var fotoProducto by remember {
+        mutableStateOf<android.graphics.Bitmap?>(null)
+    }
+
     val contexto = androidx.compose.ui.platform.LocalContext.current
 
     Column(
@@ -768,67 +800,88 @@ fun FormularioProducto(
                 modifier = Modifier.padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // TARJETAS_CAPPUCARE
                 Text(
                     "INFORMACION DEL PRODUCTO",
                     style = MaterialTheme.typography.titleMedium,
                     color = androidx.compose.ui.graphics.Color(0xFF008F87)
                 )
-        OutlinedTextField(
-            value = nombre,
-            isError = mostrarErrores && (nombre.isBlank()),
-            supportingText = { if (mostrarErrores && (nombre.isBlank())) Text("Este campo es obligatorio") },
-            onValueChange = { nombre = it },
-            label = { Text("Nombre del producto") },
-            leadingIcon = {
-                Icon(
-                    painter = androidx.compose.ui.res.painterResource(android.R.drawable.ic_menu_edit),
-                    contentDescription = null
-                )
-            },
-            modifier = Modifier.fillMaxWidth(),
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-            singleLine = true
-        )
 
-        OutlinedTextField(
-            value = categoria,
-            isError = mostrarErrores && (categoria.isBlank()),
-            supportingText = { if (mostrarErrores && (categoria.isBlank())) Text("Este campo es obligatorio") },
-            onValueChange = { categoria = it },
-            label = { Text("CategorÃ­a") },
-            leadingIcon = {
-                Icon(
-                    painter = androidx.compose.ui.res.painterResource(android.R.drawable.ic_menu_sort_by_size),
-                    contentDescription = null
+                OutlinedTextField(
+                    value = nombre,
+                    isError = mostrarErrores && nombre.isBlank(),
+                    supportingText = {
+                        if (mostrarErrores && nombre.isBlank()) {
+                            Text("Este campo es obligatorio")
+                        }
+                    },
+                    onValueChange = { nombre = it },
+                    label = { Text("Nombre del producto") },
+                    leadingIcon = {
+                        Icon(
+                            painter = androidx.compose.ui.res.painterResource(
+                                android.R.drawable.ic_menu_edit
+                            ),
+                            contentDescription = null
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                    singleLine = true
                 )
-            },
-            modifier = Modifier.fillMaxWidth(),
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-            singleLine = true
-        )
 
-        OutlinedTextField(
-            value = precio,
-            isError = mostrarErrores && (precio.toDoubleOrNull() == null || precio.toDoubleOrNull()!! <= 0),
-            supportingText = { if (mostrarErrores && (precio.toDoubleOrNull() == null || precio.toDoubleOrNull()!! <= 0)) Text("Ingresa un precio mayor que cero") },
-            onValueChange = { nuevo ->
-                if (nuevo.matches(Regex("""\d*\.?\d*"""))) {
-                    precio = nuevo
-                }
-            },
-            label = { Text("Precio") },
-            leadingIcon = {
-                Icon(
-                    painter = androidx.compose.ui.res.painterResource(android.R.drawable.ic_menu_info_details),
-                    contentDescription = null
+                OutlinedTextField(
+                    value = categoria,
+                    isError = mostrarErrores && categoria.isBlank(),
+                    supportingText = {
+                        if (mostrarErrores && categoria.isBlank()) {
+                            Text("Este campo es obligatorio")
+                        }
+                    },
+                    onValueChange = { categoria = it },
+                    label = { Text("Categoría") },
+                    leadingIcon = {
+                        Icon(
+                            painter = androidx.compose.ui.res.painterResource(
+                                android.R.drawable.ic_menu_sort_by_size
+                            ),
+                            contentDescription = null
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                    singleLine = true
                 )
-            },
-            modifier = Modifier.fillMaxWidth(),
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-            singleLine = true
-        )
 
+                OutlinedTextField(
+                    value = precio,
+                    isError = mostrarErrores &&
+                            (precio.toDoubleOrNull() == null || (precio.toDoubleOrNull() ?: 0.0) <= 0),
+                    supportingText = {
+                        if (
+                            mostrarErrores &&
+                            (precio.toDoubleOrNull() == null || (precio.toDoubleOrNull() ?: 0.0) <= 0)
+                        ) {
+                            Text("Ingresa un precio mayor que cero")
+                        }
+                    },
+                    onValueChange = { nuevo ->
+                        if (nuevo.matches(Regex("""\d*\.?\d*"""))) {
+                            precio = nuevo
+                        }
+                    },
+                    label = { Text("Precio") },
+                    leadingIcon = {
+                        Icon(
+                            painter = androidx.compose.ui.res.painterResource(
+                                android.R.drawable.ic_menu_info_details
+                            ),
+                            contentDescription = null
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                    singleLine = true
+                )
             }
         }
 
@@ -846,50 +899,74 @@ fun FormularioProducto(
                 modifier = Modifier.padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // TARJETAS_CAPPUCARE
                 Text(
                     "CONTROL DE INVENTARIO",
                     style = MaterialTheme.typography.titleMedium,
                     color = androidx.compose.ui.graphics.Color(0xFF008F87)
                 )
-        OutlinedTextField(
-            value = stock,
-            isError = mostrarErrores && (stock.toIntOrNull() == null),
-            supportingText = { if (mostrarErrores && (stock.toIntOrNull() == null)) Text("Ingresa un numero valido") },
-            onValueChange = { nuevo -> if (nuevo.all { it.isDigit() }) stock = nuevo },
-            label = { Text("Stock inicial") },
-            leadingIcon = {
-                Icon(
-                    painter = androidx.compose.ui.res.painterResource(android.R.drawable.ic_menu_add),
-                    contentDescription = null
+
+                OutlinedTextField(
+                    value = stock,
+                    isError = mostrarErrores && stock.toIntOrNull() == null,
+                    supportingText = {
+                        if (mostrarErrores && stock.toIntOrNull() == null) {
+                            Text("Ingresa un numero valido")
+                        }
+                    },
+                    onValueChange = { nuevo ->
+                        if (nuevo.all { it.isDigit() }) {
+                            stock = nuevo
+                        }
+                    },
+                    label = { Text("Stock inicial") },
+                    leadingIcon = {
+                        Icon(
+                            painter = androidx.compose.ui.res.painterResource(
+                                android.R.drawable.ic_menu_add
+                            ),
+                            contentDescription = null
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                    singleLine = true
                 )
-            },
-            modifier = Modifier.fillMaxWidth(),
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-            singleLine = true
-        )
 
-        OutlinedTextField(
-            value = minimo,
-            isError = mostrarErrores && (minimo.toIntOrNull() == null),
-            supportingText = { if (mostrarErrores && (minimo.toIntOrNull() == null)) Text("Ingresa un numero valido") },
-            onValueChange = { nuevo -> if (nuevo.all { it.isDigit() }) minimo = nuevo },
-            label = { Text("Stock mÃ­nimo") },
-            leadingIcon = {
-                Icon(
-                    painter = androidx.compose.ui.res.painterResource(android.R.drawable.ic_dialog_alert),
-                    contentDescription = null
+                OutlinedTextField(
+                    value = minimo,
+                    isError = mostrarErrores && minimo.toIntOrNull() == null,
+                    supportingText = {
+                        if (mostrarErrores && minimo.toIntOrNull() == null) {
+                            Text("Ingresa un numero valido")
+                        }
+                    },
+                    onValueChange = { nuevo ->
+                        if (nuevo.all { it.isDigit() }) {
+                            minimo = nuevo
+                        }
+                    },
+                    label = { Text("Stock mínimo") },
+                    leadingIcon = {
+                        Icon(
+                            painter = androidx.compose.ui.res.painterResource(
+                                android.R.drawable.ic_dialog_alert
+                            ),
+                            contentDescription = null
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                    singleLine = true
                 )
-            },
-            modifier = Modifier.fillMaxWidth(),
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-            singleLine = true
-        )
-
-
             }
         }
-com.example.appcappucare.ui.components.CamaraProducto(onFotoTomada = { foto -> fotoProducto = foto })
+
+        com.example.appcappucare.ui.components.CamaraProducto(
+            onFotoTomada = { foto ->
+                fotoProducto = foto
+            }
+        )
+
         if (mensaje.isNotEmpty()) {
             Text(
                 mensaje,
@@ -899,6 +976,24 @@ com.example.appcappucare.ui.components.CamaraProducto(onFotoTomada = { foto -> f
 
         Button(
             onClick = {
+                mostrarErrores = true
+
+                val precioNumero = precio.toDoubleOrNull()
+                val stockNumero = stock.toIntOrNull()
+                val minimoNumero = minimo.toIntOrNull()
+
+                if (
+                    nombre.isBlank() ||
+                    categoria.isBlank() ||
+                    precioNumero == null ||
+                    precioNumero <= 0 ||
+                    stockNumero == null ||
+                    minimoNumero == null
+                ) {
+                    mensaje = "Completa correctamente todos los campos"
+                    return@Button
+                }
+
                 val fotoUri = fotoProducto?.let { imagen ->
                     try {
                         com.example.appcappucare.utils.FotoUtils.guardarFoto(
@@ -906,31 +1001,44 @@ com.example.appcappucare.ui.components.CamaraProducto(onFotoTomada = { foto -> f
                             imagen
                         )
                     } catch (e: Exception) {
-                        mensaje = "No se pudo guardar la fotografÃ­a"
+                        mensaje = "No se pudo guardar la fotografía"
                         return@Button
                     }
                 }
 
-                vm.agregarProducto(
-                    nombre,
-                    categoria,
-                    precio,
-                    stock,
-                    minimo,
-                    onResultado = { resultado, exito ->
-                    if (exito) {
-                        volver()
-                    } else {
-                        mensaje = resultado
-                    }
-                },
+                val nuevoProducto = Producto(
+                    id = 0,
+                    nombre = nombre.trim(),
+                    categoria = categoria.trim(),
+                    precio = precioNumero,
+                    stock = stockNumero,
+                    stockMinimo = minimoNumero,
                     fotoUri = fotoUri
-                )            },
-            modifier = Modifier.fillMaxWidth().height(56.dp),
+                )
+
+                vm.agregarProducto(
+                    producto = nuevoProducto,
+                    onResultado = { resultado, exito ->
+                        if (exito) {
+                            volver()
+                        } else {
+                            mensaje = resultado
+                        }
+                    }
+                )
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
             shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = androidx.compose.ui.graphics.Color(0xFF008F87))
+            colors = ButtonDefaults.buttonColors(
+                containerColor = androidx.compose.ui.graphics.Color(0xFF008F87)
+            )
         ) {
-            Text("Guardar producto", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Guardar producto",
+                style = MaterialTheme.typography.titleMedium
+            )
         }
 
         OutlinedButton(
